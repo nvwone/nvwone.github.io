@@ -75,12 +75,12 @@ const NEXT={new:['confirmed','تأكيد'],confirmed:['shipped','شحن'],shippe
 
 /* ---------- auth ---------- */
 async function setUser(u){S.u=u||null;S.p=null;if(u){const{data}=await sb.from('profiles').select('*').eq('id',u.id).maybeSingle();S.p=data}}
-async function login(){const{data,error}=await sb.auth.signInWithPassword({email:v('e'),password:$('#f_pw').value});if(error)return toast('الإيميل أو كلمة المرور غير صحيحة');await setUser(data.user);S.tab='ov';go('')}
+async function login(){const{data,error}=await sb.auth.signInWithPassword({email:v('e'),password:$('#f_pw').value});if(error)return toast(/confirm/i.test(error.message)?'الإيميل محتاج تأكيد من بريدك':'الإيميل أو كلمة المرور غير صحيحة');await setUser(data.user);if(!S.p)return toast('تعذّر تحميل ملفك. تأكد من تشغيل ملف الجداول في Supabase');S.tab='ov';go('')}
 async function reg(role){const name=v('n'),email=v('e'),pw=$('#f_pw').value;if(!name||!email.includes('@')||pw.length<6)return toast('أكمل البيانات (كلمة المرور 6 أحرف على الأقل)');
  const md={role,name};if(role=='marketer'){md.store_name=v('sn')||name;md.slug=v('sl').toLowerCase().replace(/[^a-z0-9-]/g,'');if(md.slug.length<3)return toast('رابط المتجر: 3 حروف إنجليزية على الأقل')}
  const{data,error}=await sb.auth.signUp({email,password:pw,options:{data:md}});
  if(error)return toast(/database|already/i.test(error.message)?'الإيميل أو رابط المتجر مستخدم بالفعل':'تعذّر التسجيل: '+error.message);
- if(!data.session)return toast('تم التسجيل، سجّل الدخول الآن');await setUser(data.user);S.tab='ov';toast(role=='merchant'?'تم إنشاء الحساب، بانتظار موافقة الإدارة':'أهلاً بك! ابدأ بإضافة منتجات لمتجرك');go('')}
+ let u=data.user;if(!data.session){const r=await sb.auth.signInWithPassword({email,password:pw});if(r.error)return toast(/confirm/i.test(r.error.message)?'الإيميل محتاج تأكيد: افتح رسالة التأكيد في بريدك':'تم التسجيل، جرّب تسجيل الدخول');u=r.data.user}await setUser(u);if(!S.p)return toast('تم إنشاء الحساب لكن تعذّر تحميل ملفك، حدّث الصفحة وسجّل الدخول');S.tab='ov';toast(role=='merchant'?'تم إنشاء الحساب، بانتظار موافقة الإدارة':'أهلاً بك! ابدأ بإضافة منتجات لمتجرك');go('')}
 async function navGo(k){S.menu=0;if(k=='out'){await sb.auth.signOut();S.u=S.p=null;S.auth='home';return go('')}if(k=='shop')return go('#/s/'+S.p.slug);if(k=='login')S.auth='login';else S.auth='home';go('')}
 function navItems(){const p=S.p;if(!p)return[['home','الرئيسية','🏠'],['login','دخول','👤']];return p.role=='marketer'?[['shop','متجري','🛍️'],['dash','لوحتي','📈'],['out','خروج','🚪']]:[['dash','لوحتي','📊'],['out','خروج','🚪']]}
 function sync(){const d=S.p&&!slug();document.documentElement.dataset.theme=S.dark===undefined?(d?'dark':'light'):(S.dark?'dark':'light');
